@@ -1,0 +1,102 @@
+using Examen1_PM_II.Models;
+using Microsoft.Maui.Controls;
+using System;
+using System.IO;
+using System.Threading.Tasks;
+
+namespace Examen1_PM_II.Views
+{
+    public partial class EmpleadoPage : ContentPage
+    {
+        private string _fotoBase64;
+
+        public EmpleadoPage()
+        {
+            InitializeComponent();
+            DpFechaIngreso.Date = DateTime.Today; 
+        }
+
+       
+        private async void OnSeleccionarFotoClicked(object sender, EventArgs e)
+        {
+            await ProcessPhoto(MediaPicker.PickPhotoAsync);
+        }
+
+       
+        private async void OnTomarFotoClicked(object sender, EventArgs e)
+        {
+            
+            await ProcessPhoto(MediaPicker.CapturePhotoAsync);
+        }
+
+        
+        private async Task ProcessPhoto(Func<MediaPickerOptions?, Task<FileResult>> photoAction)
+        {
+            try
+            {
+                
+                var result = await photoAction(new MediaPickerOptions
+                {
+                    Title = "Por favor selecciona o toma una foto de empleado"
+                });
+
+                if (result != null)
+                {
+                    
+                    using (var stream = await result.OpenReadAsync())
+                    {
+                        
+                        using (var memoryStream = new MemoryStream())
+                        {
+                            await stream.CopyToAsync(memoryStream);
+                            byte[] imageBytes = memoryStream.ToArray();
+
+                            
+                            _fotoBase64 = Convert.ToBase64String(imageBytes);
+
+                            
+                            ImgFoto.Source = ImageSource.FromStream(() => new MemoryStream(imageBytes));
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                
+                await DisplayAlert("Error", $"No se pudo completar la acción de la foto: {ex.Message}", "OK");
+            }
+        }
+
+        private async void OnGuardarClicked(object sender, EventArgs e)
+        {
+            if (string.IsNullOrWhiteSpace(TxtNombre.Text) || string.IsNullOrWhiteSpace(TxtPuesto.Text) || string.IsNullOrWhiteSpace(_fotoBase64))
+            {
+                await DisplayAlert("Advertencia", "Asegúrate de llenar el nombre, puesto y seleccionar/tomar una foto.", "OK");
+                return;
+            }
+
+            var nuevoEmpleado = new Empleado
+            {
+                Nombre = TxtNombre.Text,
+                Fecha_ingreso = DpFechaIngreso.Date,
+                Puesto = TxtPuesto.Text,
+                Correo = TxtCorreo.Text,
+                Foto = _fotoBase64 
+            };
+
+            
+            int resultado = await App.Database.SaveEmpleado(nuevoEmpleado);
+
+            if (resultado > 0)
+            {
+                await DisplayAlert("Éxito", "Empleado guardado correctamente.", "OK");
+                
+                await Shell.Current.GoToAsync("..");
+            }
+            else
+            {
+                await DisplayAlert("Error", "No se pudo guardar el empleado.", "OK");
+            }
+        }
+    }
+}
